@@ -4,7 +4,7 @@ import {
   Events, 
   SlashCommandBuilder,
   ActionRowBuilder,
-  StringSelectMenuBuilder
+  StringSelectMenuBuilder,
 } from 'discord.js';
 import { db } from './src/db.js';
 import * as dotenv from 'dotenv';
@@ -30,14 +30,6 @@ const selectMenu = new StringSelectMenuBuilder()
       label: 'サーバー確認',
       value: 'svr',
     },
-    {
-      label: 'TODO',
-      value: 'todo'
-    },
-    {
-      label: '旅行',
-      value: 'travel'
-    }
   ]);
 
 const row = new ActionRowBuilder<StringSelectMenuBuilder>()
@@ -77,70 +69,45 @@ client.on(Events.InteractionCreate, async (interaction) => {
   if (interaction.customId === 'menu') {
     const selectedValue = interaction.values[0];
     let content = '';
-    if (selectedValue === 'movie') {
-      const movieData = await db.selectFrom('moviedata').selectAll().orderBy('date', 'desc').limit(5).execute();
-      content = `【映画】最後に見た5つは\n${movieData.map((movie) => movie.title).join('\n')}`;
-    } else if (selectedValue === 'svr') {
-      const logPath = process.env.BATCH_LOG_DIR;
-      const certLog = logPath + "/cert.log";
-      const mydnsLog = logPath + "/notice_mydns.jp";
+    switch (selectedValue) {
+      case 'movie':
+        const movieData = await db.selectFrom('moviedata').selectAll().orderBy('date', 'desc').limit(5).execute();
+        content = `【映画】最後に見た5つは\n${movieData.map((movie) => movie.title).join('\n')}`;
+        break;
+      case 'svr':
+        const logPath = process.env.BATCH_LOG_DIR;
+        const certLog = logPath + "/cert.log";
+        const mydnsLog = logPath + "/notice_mydns.jp";
 
-      let latestCert = null;
-      let latestNotice = null;        
-      const certStr = fs.readFileSync(certLog, 'utf8');
-      const certMatches = certStr.match(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\s+\w+\s+\d+\s+\d+:\d+:\d+\s+(AM|PM)\s+\w+\s+\d{4}$/gm);
-      const lastDate = certMatches?.at(-1);
-      if(certMatches){
-        const dateTime = DateTime.fromFormat(
-          (lastDate ?? ''),
-          'ccc LLL  d hh:mm:ss a z yyyy',
-          { locale: 'en', zone: 'Asia/Tokyo' }
-        );
-        latestCert = dateTime.toFormat('yyyy/MM/dd');
-      }
+        let latestCert = null;
+        let latestNotice = null;        
+        const certStr = fs.readFileSync(certLog, 'utf8');
+        const certMatches = certStr.match(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\s+\w+\s+\d+\s+\d+:\d+:\d+\s+(AM|PM)\s+\w+\s+\d{4}$/gm);
+        const lastDate = certMatches?.at(-1);
+        if(certMatches){
+          const dateTime = DateTime.fromFormat(
+            (lastDate ?? ''),
+            'ccc LLL  d hh:mm:ss a z yyyy',
+            { locale: 'en', zone: 'Asia/Tokyo' }
+          );
+          latestCert = dateTime.toFormat('yyyy/MM/dd');
+        }
 
-      const mydnsStr = fs.readFileSync(mydnsLog, 'utf8');
-      const mydnsMatches = mydnsStr.match(/(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2} UTC)/);
-      if(mydnsMatches){
-        const dateTime = DateTime.fromFormat(
-          mydnsMatches[0],
-          'yyyy/MM/dd HH:mm:ss z'
-        );
-        latestNotice = dateTime.toFormat('yyyy/MM/dd') ?? mydnsMatches[0];
-      }
-      content = `【サーバー確認】\ncertbot最新：${latestCert}\nmydns最新：${latestNotice}`;
-    } else if(selectedValue === 'todo') {
-      delayFlg = true;
-      await interaction.deferReply();
-      const res = await axios.get('http://localhost:3001/api/ai/todo');
-      if (res.status == 200) {
-        const high = res.data.todo.filter((item: any) => item.priority === 3).map((item: any) => `「${item.title}」\n${item?.reason}`).join('\n');
-        const mid = res.data.todo.filter((item: any) => item.priority === 2).map((item: any) => `「${item.title}」\n${item?.reason}`).join('\n');
-        const row = res.data.todo.filter((item: any) => item.priority === 1).map((item: any) => `「${item.title}」\n${item?.reason}`).join('\n');
-
-        content = `
-        ${res.data?.summary}
-        *高*
-        ${high}
-
-        *中*
-        ${mid}
-
-        *低*
-        ${row}
-        `
-      } else {
-        content = `TODO生成失敗:${res.status}`;
-      }
-    } else if (selectedValue === 'travel') {
-      const travelData = await db.selectFrom('travel_todo')
-        .selectAll()
-        .where('is_done', '=', 0)
-        .where('is_deleted', '=', 0)
-        .execute();
-      content = `*行き先*\n\n${travelData.map((item: any) => item.destination).join('\n')}`;
-    } else {
-      content = '選択された値: ' + selectedValue;
+        const mydnsStr = fs.readFileSync(mydnsLog, 'utf8');
+        const mydnsMatches = mydnsStr.match(/(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2} UTC)/);
+        if(mydnsMatches){
+          const dateTime = DateTime.fromFormat(
+            mydnsMatches[0],
+            'yyyy/MM/dd HH:mm:ss z'
+          );
+          latestNotice = dateTime.toFormat('yyyy/MM/dd') ?? mydnsMatches[0];
+        }
+        content = `【サーバー確認】\ncertbot最新：${latestCert}\nmydns最新：${latestNotice}`;
+        break;
+      
+      default:
+        content = '情報を取得中です...';
+        break;
     }
     if (!delayFlg) {
       await interaction.reply({ 
