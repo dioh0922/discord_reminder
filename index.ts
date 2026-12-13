@@ -30,6 +30,10 @@ const selectMenu = new StringSelectMenuBuilder()
       label: 'サーバー確認',
       value: 'svr',
     },
+    {
+      label: '日本酒追加',
+      value: 'sake',
+    }
   ]);
 
 const row = new ActionRowBuilder<StringSelectMenuBuilder>()
@@ -105,6 +109,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
         content = `【サーバー確認】\ncertbot最新：${latestCert}\nmydns最新：${latestNotice}`;
         break;
       
+      case 'sake':
+        content = process.env.SAKE_EXT_URL ?? 'SAKE_EXT_URL が設定されていません。';
+        break;
       default:
         content = '情報を取得中です...';
         break;
@@ -129,9 +136,16 @@ client.on(Events.MessageCreate, async (message) => {
   // Bot自身の発言は無視する
   if (message.author.bot) return;
 
-  // 「こんにちは」と来たら「こんにちは！」と返す
-  if (message.content === 'こんにちは') {
-    await message.channel.send('こんにちは！');
+  switch (message.content) {
+    case 'こんにちは':
+      await message.channel.send('こんにちは！');
+      break;
+    case 'menu':
+    case 'メニュー':
+      message.channel.send({ components: [row] });
+      break;
+    default:
+      break;
   }
 });
 
