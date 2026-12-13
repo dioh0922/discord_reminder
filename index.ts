@@ -86,17 +86,20 @@ client.on(Events.InteractionCreate, async (interaction) => {
         let latestCert = null;
         let latestNotice = null;        
         const certStr = fs.readFileSync(certLog, 'utf8');
-        const certMatches = certStr.match(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\s+\w+\s+\d+\s+\d+:\d+:\d+\s+(AM|PM)\s+\w+\s+\d{4}$/gm);
-        const lastDate = certMatches?.at(-1);
-        if(certMatches){
-          const dateTime = DateTime.fromFormat(
-            (lastDate ?? ''),
-            'ccc LLL  d hh:mm:ss a z yyyy',
-            { locale: 'en', zone: 'Asia/Tokyo' }
-          );
-          latestCert = dateTime.toFormat('yyyy/MM/dd');
-        }
+        //const certMatches = certStr.match(/^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]/gm);
+        const certMatches = certStr.match(/^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]/gm);
+        const lastDate = certMatches?.at(-1)?.slice(1, 20); // "[" を除いて "2026-11-21 23:54:54" を取り出す
 
+        if (lastDate) {
+          const dateTime = DateTime.fromFormat(
+            lastDate,
+            'yyyy-MM-dd HH:mm:ss',
+            { zone: 'Asia/Tokyo' }
+          );
+          if (dateTime.isValid) {
+            latestCert = dateTime.toFormat('yyyy/MM/dd');
+          }
+        }
         const mydnsStr = fs.readFileSync(mydnsLog, 'utf8');
         const mydnsMatches = mydnsStr.match(/(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2} UTC)/);
         if(mydnsMatches){
@@ -106,6 +109,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
           );
           latestNotice = dateTime.toFormat('yyyy/MM/dd') ?? mydnsMatches[0];
         }
+        console.log(lastDate, latestCert);
         content = `【サーバー確認】\ncertbot最新：${latestCert}\nmydns最新：${latestNotice}`;
         break;
       
